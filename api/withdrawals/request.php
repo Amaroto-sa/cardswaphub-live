@@ -24,6 +24,7 @@ $amount = floatval($input['amount'] ?? 0);
 $withdrawalMethod = Security::sanitize($input['withdrawal_method'] ?? '');
 $bankAccountId = isset($input['bank_account_id']) ? intval($input['bank_account_id']) : null;
 $withdrawalDetails = Security::sanitize($input['withdrawal_details'] ?? '');
+$transactionPin = trim($input['transaction_pin'] ?? '');
 
 if ($amount <= 0) {
     jsonResponse(false, 'Invalid withdrawal amount', null, 400);
@@ -31,6 +32,17 @@ if ($amount <= 0) {
 
 if (!in_array($withdrawalMethod, ['bank', 'paypal', 'crypto'])) {
     jsonResponse(false, 'Invalid withdrawal method', null, 400);
+}
+
+// Validate transaction PIN
+$pinLength = defined('TRANSACTION_PIN_LENGTH') ? (int) TRANSACTION_PIN_LENGTH : 4;
+if (!isValidTransactionPin($transactionPin)) {
+    jsonResponse(false, 'Transaction PIN must be exactly ' . $pinLength . ' digits', null, 400);
+}
+
+$pinCheck = verifyTransactionPin($userId, $transactionPin);
+if (!$pinCheck['success']) {
+    jsonResponse(false, $pinCheck['message'], null, 401);
 }
 
 // Check user balance

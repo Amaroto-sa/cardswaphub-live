@@ -1050,3 +1050,114 @@ function initiateFlutterwaveTransfer($amount, $accountNumber, $bankCode, $accoun
     ];
 }
 
+/**
+ * Validate transaction PIN format (exact length, numeric)
+ */
+function isValidTransactionPin($pin) {
+    $length = defined('TRANSACTION_PIN_LENGTH') ? (int) TRANSACTION_PIN_LENGTH : 4;
+    return is_string($pin) && preg_match('/^\d{' . $length . '}$/', $pin);
+}
+
+/**
+ * Get a user's transaction PIN metadata.
+ */
+function getTransactionPinData($userId) {
+    $db = Database::getInstance()->getConnection();
+    $stmt = $db->prepare("
+        SELECT transaction_pin_hash, pin_failed_attempts, pin_locked_until 
+        FROM users 
+        WHERE id = ?
+    ");
+    $stmt->execute([$userId]);
+    $data = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $data ?: null;
+}
+
+/**
+ * Check if a user has already set a transaction PIN.
+ */
+function userHasTransactionPin($userId) {
+    $pinData = getTransactionPinData($userId);
+    return $pinData && !empty($pinData['transaction_pin_hash']);
+}
+
+/**
+ * Set or update a transaction PIN and reset counters.
+ */
+function setTransactionPin($userId, $pin) {
+    if (!isValidTransactionPin($pin)) {
+        return false;
+    }
+
+    $db = Database::getInstance()->getConnection();
+    $hash = Security::hashPassword($pin);
+
+    $stmt = $db->prepare("
+        UPDATE users 
+        SET transaction_pin_hash = ?, pin_failed_attempts = 0, pin_locked_until = NULL 
+        WHERE id = ?
+    ");
+
+    return $stmt->execute([$hash, $userId]);
+}
+
+/**
+ * Verify the provided transaction PIN with lockout handling.
+ *
+ * @return array{success:bool,message?:string}
+ */
+function verifyTransactionPin($userId, $pin) {
+    $pinData = getTransactionPinData($userId);
+    $length = defined('TRANSACTION_PIN_LENGTH') ? (int) TRANSACTION_PIN_LENGTH : 4;
+    $maxAttempts = defined('TRANSACTION_PIN_MAX_ATTEMPTS') ? (int) TRANSACTION_PIN_MAX_ATTEMPTS : 5;
+    $lockMinutes = defined('TRANSACTION_PIN_LOCK_MINUTES') ? (int) TRANSACTION_PIN_LOCK_MINUTES : 15;
+
+    if (!$pinData || empty($pinData['transaction_pin_hash'])) {
+        return [
+            'success' => false,
+            'message' => 'Set your transaction PIN in your profile before continuing.'
+        ];
+    }
+
+    if (!isValidTransactionPin($pin)) {
+        return [
+            'success' => false,
+            'message' => 'Transaction PIN must be exactly ' . $length . ' digits.'
+        ];
+    }
+
+    $now = time();
+    if (!empty($pinData['pin_locked_until']) && strtotime($pinData['pin_locked_until']) > $now) {
+        return [
+            'success' => false,
+            'message' => 'Too many incorrect PIN attempts. Try again after ' . date('H:i', strtotime($pinData['pin_locked_until'])) . '.'
+        ];
+    }
+
+    if (Security::verifyPassword($pin, $pinData['transaction_pin_hash'])) {
+        if ((int) $pinData['pin_failed_attempts'] > 0 || !empty($pinData['pin_locked_until'])) {
+            $db = Database::getInstance()->getConnection();
+            $stmt = $db->prepare("UPDATE users SET pin_failed_attempts = 0, pin_locked_until = NULL WHERE id = ?");
+            $stmt->execute([$userId]);
+        }
+
+        return ['success' => true];
+    }
+
+    $db = Database::getInstance()->getConnection();
+    $attempts = ((int) $pinData['pin_failed_attempts']) + 1;
+    $lockUntil = null;
+    $message = 'Invalid transaction PIN.';
+
+    if ($attempts >= $maxAttempts) {
+        $lockUntilTs = $now + ($lockMinutes * 60);
+        $lockUntil = date('Y-m-d H:i:s', $lockUntilTs);
+        $attempts = 0;
+        $message = 'Too many incorrect PIN attempts. Try again after ' . date('H:i', $lockUntilTs) . '.';
+    }
+
+    $stmt = $db->prepare("UPDATE users SET pin_failed_attempts = ?, pin_locked_until = ? WHERE id = ?");
+    $stmt->execute([$attempts, $lockUntil, $userId]);
+
+    return ['success' => false, 'message' => $message];
+}

@@ -603,6 +603,17 @@ $bankAccounts = $stmt->fetchAll();
                             </div>
                             <p class="text-sm text-gray-600 mt-2">Maximum: <?php echo formatCurrency($balance); ?></p>
                         </div>
+
+                        <!-- Transaction PIN -->
+                        <div>
+                            <label class="block text-gray-700 text-lg font-bold mb-3 flex items-center" for="transaction_pin">
+                                <i class="fas fa-shield-alt text-purple-600 mr-3"></i>Transaction PIN
+                            </label>
+                            <input type="password" id="transaction_pin" name="transaction_pin" inputmode="numeric" pattern="\d{4}" maxlength="4"
+                                class="input-style w-full px-4 py-3 rounded-lg"
+                                placeholder="Enter your 4-digit PIN" required>
+                            <p class="text-sm text-gray-600 mt-2">We require your 4-digit PIN to authorize withdrawals.</p>
+                        </div>
                         
                         <!-- Aesthetic Slide Button -->
                         <div class="slide-button-container" id="withdrawButtonContainer">
@@ -842,11 +853,13 @@ $bankAccounts = $stmt->fetchAll();
         document.getElementById('withdrawForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             
+            const transactionPin = document.getElementById('transaction_pin').value.trim();
             const formData = {
                 amount: parseFloat(document.getElementById('amount').value),
                 withdrawal_method: withdrawalMethodInput.value,
                 bank_account_id: document.getElementById('bank_account_id').value || null,
-                withdrawal_details: document.getElementById('withdrawal_details').value || ''
+                withdrawal_details: document.getElementById('withdrawal_details').value || '',
+                transaction_pin: transactionPin
             };
             
             const errorDiv = document.getElementById('errorMessage');
@@ -872,6 +885,13 @@ $bankAccounts = $stmt->fetchAll();
             // Validate details for PayPal/crypto
             if ((formData.withdrawal_method === 'paypal' || formData.withdrawal_method === 'crypto') && !formData.withdrawal_details) {
                 errorDiv.textContent = 'Please enter your account details';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            // Validate transaction PIN
+            if (!/^\d{4}$/.test(transactionPin)) {
+                errorDiv.textContent = 'Enter your 4-digit transaction PIN';
                 errorDiv.classList.remove('hidden');
                 return;
             }

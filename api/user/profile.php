@@ -19,7 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     // Get user profile
     $stmt = $db->prepare("
         SELECT id, email, first_name, last_name, phone_number, profile_picture, 
-               email_verified, two_factor_enabled, created_at 
+               email_verified, two_factor_enabled, created_at,
+               CASE WHEN transaction_pin_hash IS NULL OR transaction_pin_hash = '' THEN 0 ELSE 1 END AS has_transaction_pin
         FROM users WHERE id = ?
     ");
     $stmt->execute([$userId]);

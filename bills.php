@@ -523,6 +523,17 @@ $user = $stmt->fetch();
                     <p class="text-sm text-gray-600 mt-2">Minimum: ₦50.00</p>
                 </div>
 
+                <!-- Transaction PIN -->
+                <div>
+                    <label class="block text-gray-700 text-lg font-bold mb-3 flex items-center" for="transaction_pin">
+                        <i class="fas fa-shield-alt text-purple-600 mr-3"></i>Transaction PIN
+                    </label>
+                    <input type="password" id="transaction_pin" name="transaction_pin" inputmode="numeric" pattern="\d{4}" maxlength="4"
+                        class="input-style w-full px-4 py-3 rounded-lg"
+                        placeholder="Enter your 4-digit PIN" required>
+                    <p class="text-sm text-gray-600 mt-2">Authorize this payment with the 4-digit PIN set in your profile.</p>
+                </div>
+
                 <!-- Submit Button -->
                 <button type="submit" class="w-full fintech-gradient text-white py-4 px-4 rounded-lg font-semibold text-lg transition-all duration-300 transform hover:scale-[1.02] hover:shadow-lg">
                     <i class="fas fa-paper-plane mr-2"></i> Pay Bill
@@ -760,6 +771,7 @@ $user = $stmt->fetch();
             const tvProvider = document.getElementById('tv_provider').value;
             const electricityProvider = document.getElementById('electricity_provider').value;
             const smartCard = document.getElementById('smart_card').value;
+            const transactionPin = document.getElementById('transaction_pin').value.trim();
             
             // Get bundle details for data
             const bundleItemCode = document.getElementById('selected_bundle_item_code').value;
@@ -867,6 +879,11 @@ $user = $stmt->fetch();
                 }
             }
 
+            if (!/^\d{4}$/.test(transactionPin)) {
+                showError('Enter your 4-digit transaction PIN');
+                return;
+            }
+
             const submitBtn = e.target.querySelector('button[type="submit"]');
             const originalText = submitBtn.innerHTML;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Processing...';
@@ -879,7 +896,8 @@ $user = $stmt->fetch();
                     network: network,
                     tv_provider: tvProvider,
                     electricity_provider: electricityProvider,
-                    smart_card: smartCard
+                    smart_card: smartCard,
+                    transaction_pin: transactionPin
                 };
 
                 // For airtime, include amount

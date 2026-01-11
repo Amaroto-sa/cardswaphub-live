@@ -30,6 +30,11 @@ define('COOKIE_SAMESITE', getenv('COOKIE_SAMESITE'));
 define('PASSWORD_MIN_LENGTH', (int)getenv('PASSWORD_MIN_LENGTH'));
 define('BCRYPT_COST', (int)getenv('BCRYPT_COST'));
 
+// Transaction PINs
+define('TRANSACTION_PIN_LENGTH', (int)(getenv('TRANSACTION_PIN_LENGTH') ?: 4));
+define('TRANSACTION_PIN_MAX_ATTEMPTS', (int)(getenv('TRANSACTION_PIN_MAX_ATTEMPTS') ?: 5));
+define('TRANSACTION_PIN_LOCK_MINUTES', (int)(getenv('TRANSACTION_PIN_LOCK_MINUTES') ?: 15));
+
 // Email
 define('SMTP_HOST', getenv('SMTP_HOST'));
 define('SMTP_PORT', (int)getenv('SMTP_PORT'));
@@ -57,6 +62,9 @@ define('ALLOWED_IMAGE_TYPES', explode(',', getenv('ALLOWED_IMAGE_TYPES')));
 define('POINTS_PER_SUBMISSION', (int)getenv('POINTS_PER_SUBMISSION'));
 define('POINTS_PER_REDEMPTION', (int)getenv('POINTS_PER_REDEMPTION'));
 define('POINTS_PER_REFERRAL', (int)getenv('POINTS_PER_REFERRAL'));
+define('REWARD_POINT_VALUE', (float)(getenv('REWARD_POINT_VALUE') ?: 0.1)); // Cash value per point in NGN
+define('REWARD_REDEEM_MIN_POINTS', (int)(getenv('REWARD_REDEEM_MIN_POINTS') ?: 500));
+define('REWARD_REDEEM_STEP', (int)(getenv('REWARD_REDEEM_STEP') ?: 100));
 
 // Two-Factor
 define('TFA_ISSUER', getenv('TFA_ISSUER'));

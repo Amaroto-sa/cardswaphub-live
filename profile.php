@@ -12,6 +12,7 @@ $userId = $_SESSION['user_id'];
 $stmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->execute([$userId]);
 $user = $stmt->fetch();
+$hasTransactionPin = !empty($user['transaction_pin_hash']);
 
 // Get bank accounts
 $stmt = $db->prepare("SELECT * FROM bank_accounts WHERE user_id = ? ORDER BY is_default DESC");
@@ -372,6 +373,64 @@ $bankAccounts = $stmt->fetchAll();
 
                         <button type="submit" class="w-full bg-green-600 text-white py-4 px-4 rounded-xl font-bold text-base md:text-lg transition-all duration-300 transform hover:scale-[1.02] hover:bg-green-700 shadow-lg hover:shadow-xl">
                             <i class="fas fa-key mr-2"></i> Change Password
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Transaction PIN Card -->
+                <div class="glass-effect rounded-2xl md:rounded-3xl p-6 md:p-8 card-hover">
+                    <div class="flex items-center gap-3 mb-6 md:mb-8">
+                        <div class="feature-icon bg-purple-100 text-purple-600">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl md:text-2xl font-bold text-gray-800">Transaction PIN</h3>
+                            <p class="text-gray-600 text-sm md:text-base">Authorize withdrawals and bill payments</p>
+                        </div>
+                    </div>
+
+                    <div id="pinMessage" class="hidden px-4 py-3 rounded-lg text-sm mb-4"></div>
+
+                    <div class="flex items-center gap-2 mb-4">
+                        <span id="pinStatusText" class="text-sm font-semibold <?php echo $hasTransactionPin ? 'text-green-600' : 'text-yellow-600'; ?>">
+                            <?php echo $hasTransactionPin ? 'PIN is set' : 'PIN not set'; ?>
+                        </span>
+                        <span class="text-gray-500 text-xs">4 digits only</span>
+                    </div>
+
+                    <form id="transactionPinForm" class="space-y-5" data-has-pin="<?php echo $hasTransactionPin ? '1' : '0'; ?>">
+                        <div class="<?php echo $hasTransactionPin ? '' : 'hidden'; ?>" id="currentPinGroup">
+                            <label class="block text-gray-700 text-sm font-bold mb-3 flex items-center" for="current_pin">
+                                <i class="fas fa-key text-purple-500 mr-2"></i>Current PIN
+                            </label>
+                            <input type="password" id="current_pin" name="current_pin" inputmode="numeric" pattern="\d{4}" maxlength="4" <?php echo $hasTransactionPin ? 'required' : ''; ?>
+                                class="input-style w-full px-4 py-3 rounded-lg"
+                                placeholder="Enter current 4-digit PIN">
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                            <div>
+                                <label class="block text-gray-700 text-sm font-bold mb-3 flex items-center" for="new_pin">
+                                    <i class="fas fa-lock text-purple-500 mr-2"></i>New PIN
+                                </label>
+                                <input type="password" id="new_pin" name="new_pin" inputmode="numeric" pattern="\d{4}" maxlength="4" required
+                                    class="input-style w-full px-4 py-3 rounded-lg"
+                                    placeholder="Enter new 4-digit PIN">
+                            </div>
+                            <div>
+                                <label class="block text-gray-700 text-sm font-bold mb-3 flex items-center" for="confirm_pin">
+                                    <i class="fas fa-lock text-purple-500 mr-2"></i>Confirm PIN
+                                </label>
+                                <input type="password" id="confirm_pin" name="confirm_pin" inputmode="numeric" pattern="\d{4}" maxlength="4" required
+                                    class="input-style w-full px-4 py-3 rounded-lg"
+                                    placeholder="Re-enter new PIN">
+                            </div>
+                        </div>
+
+                        <p class="text-xs text-gray-500">Keep this PIN private. You will need it for every withdrawal and bill payment.</p>
+
+                        <button type="submit" class="w-full bg-purple-600 text-white py-4 px-4 rounded-xl font-bold text-base md:text-lg transition-all duration-300 transform hover:scale-[1.02] hover:bg-purple-700 shadow-lg hover:shadow-xl">
+                            <i class="fas fa-shield-alt mr-2"></i> <?php echo $hasTransactionPin ? 'Update PIN' : 'Set PIN'; ?>
                         </button>
                     </form>
                 </div>
@@ -829,6 +888,88 @@ $bankAccounts = $stmt->fetchAll();
                 submitBtn.disabled = false;
             }
         });
+
+        // Transaction PIN create/update
+        const transactionPinForm = document.getElementById('transactionPinForm');
+        if (transactionPinForm) {
+            transactionPinForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                const hasExistingPin = transactionPinForm.dataset.hasPin === '1';
+                const currentPinInput = document.getElementById('current_pin');
+                const currentPin = currentPinInput ? currentPinInput.value.trim() : '';
+                const newPin = document.getElementById('new_pin').value.trim();
+                const confirmPin = document.getElementById('confirm_pin').value.trim();
+                const pinMessage = document.getElementById('pinMessage');
+                const pinStatusText = document.getElementById('pinStatusText');
+
+                pinMessage.classList.add('hidden');
+
+                if (newPin !== confirmPin) {
+                    showPinFeedback('PINs do not match', false);
+                    return;
+                }
+
+                if (!/^\d{4}$/.test(newPin)) {
+                    showPinFeedback('Transaction PIN must be exactly 4 digits', false);
+                    return;
+                }
+
+                if (hasExistingPin && !/^\d{4}$/.test(currentPin)) {
+                    showPinFeedback('Enter your current 4-digit PIN', false);
+                    return;
+                }
+
+                const submitBtn = transactionPinForm.querySelector('button[type="submit"]');
+                const originalText = submitBtn.innerHTML;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Saving...';
+                submitBtn.disabled = true;
+
+                try {
+                    const response = await fetch('/cardswaphubs/api/user/transaction-pin.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            current_pin: currentPin,
+                            new_pin: newPin,
+                            confirm_pin: confirmPin
+                        })
+                    });
+
+                    const data = await response.json();
+                    showPinFeedback(data.message || 'Unable to update PIN.', data.success);
+
+                    if (data.success) {
+                        transactionPinForm.dataset.hasPin = '1';
+                        document.getElementById('currentPinGroup').classList.remove('hidden');
+                        if (currentPinInput) {
+                            currentPinInput.required = true;
+                            currentPinInput.value = '';
+                        }
+                        document.getElementById('new_pin').value = '';
+                        document.getElementById('confirm_pin').value = '';
+                        if (pinStatusText) {
+                            pinStatusText.textContent = 'PIN is set';
+                            pinStatusText.classList.remove('text-yellow-600');
+                            pinStatusText.classList.add('text-green-600');
+                        }
+                    }
+                } catch (error) {
+                    showPinFeedback('An error occurred while saving your PIN', false);
+                } finally {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+
+                function showPinFeedback(message, success) {
+                    pinMessage.textContent = message;
+                    pinMessage.className = 'px-4 py-3 rounded-lg text-sm mb-4 ' + (success
+                        ? 'bg-green-50 text-green-700 border border-green-200'
+                        : 'bg-red-50 text-red-700 border border-red-200');
+                    pinMessage.classList.remove('hidden');
+                }
+            });
+        }
 
         // AUTO VERIFY WITH PAYSTACK
         document.getElementById('account_number').addEventListener('keyup', async () => {

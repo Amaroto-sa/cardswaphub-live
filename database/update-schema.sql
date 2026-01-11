@@ -1,3 +1,9 @@
+-- Add transaction PIN columns to users table
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS transaction_pin_hash VARCHAR(255) DEFAULT NULL AFTER password_hash,
+ADD COLUMN IF NOT EXISTS pin_failed_attempts INT DEFAULT 0 AFTER transaction_pin_hash,
+ADD COLUMN IF NOT EXISTS pin_locked_until DATETIME DEFAULT NULL AFTER pin_failed_attempts;
+
 -- Add bank_code column to bank_accounts table
 -- Run this SQL update if the column doesn't exist
 

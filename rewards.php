@@ -9,6 +9,9 @@ $db = Database::getInstance()->getConnection();
 $userId = $_SESSION['user_id'];
 
 $rewardPoints = getUserRewardPoints($userId);
+$pointValue = defined('REWARD_POINT_VALUE') ? (float) REWARD_POINT_VALUE : 0.1;
+$minRedeemPoints = defined('REWARD_REDEEM_MIN_POINTS') ? (int) REWARD_REDEEM_MIN_POINTS : 500;
+$redeemStep = defined('REWARD_REDEEM_STEP') ? (int) REWARD_REDEEM_STEP : 100;
 
 // Get reward points history
 $stmt = $db->prepare("
@@ -222,9 +225,9 @@ $pointsHistory = $stmt->fetchAll();
                             else echo 'tier-bronze';
                         ?>">
                             <?php 
-                                if ($rewardPoints >= 5000) echo '🏆 Gold Tier';
-                                elseif ($rewardPoints >= 1000) echo '🥈 Silver Tier';
-                                else echo '🥉 Bronze Tier';
+                                if ($rewardPoints >= 5000) echo 'Gold Tier';
+                                elseif ($rewardPoints >= 1000) echo 'Silver Tier';
+                                else echo 'Bronze Tier';
                             ?>
                         </span>
                     </div>
@@ -237,7 +240,7 @@ $pointsHistory = $stmt->fetchAll();
                         <i class="fas fa-gift"></i>
                     </div>
                     <p class="text-gray-600 text-sm md:text-base">Points Value</p>
-                    <p class="text-xl md:text-2xl font-bold text-gray-800"><?php echo formatCurrency($rewardPoints * 0.1); ?></p>
+                    <p class="text-xl md:text-2xl font-bold text-gray-800"><?php echo formatCurrency($rewardPoints * $pointValue); ?></p>
                 </div>
                 
                 <div class="text-center p-4 md:p-6 bg-green-50 rounded-xl border border-green-100">
@@ -421,7 +424,7 @@ $pointsHistory = $stmt->fetchAll();
                                 <?php
                                     $spent = 0;
                                     foreach($pointsHistory as $p) {
-                                        if($p['points_type'] === 'spent') $spent += $p['points'];
+                                        if($p['points_type'] !== 'earned') $spent += $p['points'];
                                     }
                                     echo number_format($spent);
                                 ?>
@@ -444,43 +447,48 @@ $pointsHistory = $stmt->fetchAll();
                     <p class="text-gray-600 text-sm md:text-base">Convert your points into rewards</p>
                 </div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-                <div class="text-center p-4 md:p-6 bg-blue-50 rounded-xl border-2 border-blue-200">
-                    <div class="feature-icon bg-blue-100 text-blue-600 mx-auto mb-4">
-                        <i class="fas fa-money-bill-wave"></i>
+            <div id="redeemMessage" class="hidden px-4 py-3 rounded-lg mb-4 text-sm"></div>
+
+            <form id="redeemForm" class="space-y-4 md:space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                    <div class="p-4 bg-blue-50 border border-blue-100 rounded-xl">
+                        <p class="text-sm text-blue-600 font-semibold mb-1">Conversion Rate</p>
+                        <p class="text-2xl font-bold text-gray-800">1 pt = <?php echo formatCurrency($pointValue); ?></p>
                     </div>
-                    <h4 class="text-lg md:text-xl font-bold text-gray-800 mb-2">Cash Bonus</h4>
-                    <p class="text-gray-600 text-sm mb-4">Convert points to cash</p>
-                    <p class="text-blue-600 font-bold mb-4">1,000 pts = ₦100</p>
-                    <button class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 md:py-3 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg <?php echo $rewardPoints >= 1000 ? '' : 'opacity-50 cursor-not-allowed'; ?>">
-                        Redeem Now
-                    </button>
-                </div>
-                
-                <div class="text-center p-4 md:p-6 bg-green-50 rounded-xl border-2 border-green-200">
-                    <div class="feature-icon bg-green-100 text-green-600 mx-auto mb-4">
-                        <i class="fas fa-bolt"></i>
+                    <div class="p-4 bg-green-50 border border-green-100 rounded-xl">
+                        <p class="text-sm text-green-600 font-semibold mb-1">Minimum Redeem</p>
+                        <p class="text-2xl font-bold text-gray-800"><?php echo number_format($minRedeemPoints); ?> pts</p>
                     </div>
-                    <h4 class="text-lg md:text-xl font-bold text-gray-800 mb-2">Trade Bonus</h4>
-                    <p class="text-gray-600 text-sm mb-4">Extra on your next trade</p>
-                    <p class="text-green-600 font-bold mb-4">500 pts = +2% Bonus</p>
-                    <button class="w-full bg-green-600 hover:bg-green-700 text-white py-2 md:py-3 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg <?php echo $rewardPoints >= 500 ? '' : 'opacity-50 cursor-not-allowed'; ?>">
-                        Redeem Now
-                    </button>
-                </div>
-                
-                <div class="text-center p-4 md:p-6 bg-purple-50 rounded-xl border-2 border-purple-200">
-                    <div class="feature-icon bg-purple-100 text-purple-600 mx-auto mb-4">
-                        <i class="fas fa-crown"></i>
+                    <div class="p-4 bg-purple-50 border border-purple-100 rounded-xl">
+                        <p class="text-sm text-purple-600 font-semibold mb-1">Available</p>
+                        <p class="text-2xl font-bold text-gray-800"><?php echo number_format($rewardPoints); ?> pts</p>
                     </div>
-                    <h4 class="text-lg md:text-xl font-bold text-gray-800 mb-2">VIP Upgrade</h4>
-                    <p class="text-gray-600 text-sm mb-4">Unlock premium features</p>
-                    <p class="text-purple-600 font-bold mb-4">5,000 pts = VIP Status</p>
-                    <button class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 md:py-3 rounded-lg font-semibold transition-all duration-300 transform hover:scale-105 shadow-md hover:shadow-lg <?php echo $rewardPoints >= 5000 ? '' : 'opacity-50 cursor-not-allowed'; ?>">
-                        Upgrade Now
-                    </button>
                 </div>
-            </div>
+
+                <div>
+                    <label class="block text-gray-700 font-semibold mb-2" for="redeem_points">Points to Redeem</label>
+                    <div class="flex gap-3 flex-col md:flex-row">
+                        <input type="number" id="redeem_points" name="redeem_points" min="<?php echo $minRedeemPoints; ?>" step="<?php echo $redeemStep; ?>" value="<?php echo max($minRedeemPoints, min($rewardPoints, $minRedeemPoints)); ?>"
+                            class="flex-1 input-style w-full px-4 py-3 rounded-lg"
+                            placeholder="Enter points to redeem">
+                        <div class="flex gap-2">
+                            <button type="button" data-points="<?php echo $minRedeemPoints; ?>" class="quick-redeem px-3 py-2 bg-gray-100 rounded-lg text-sm font-semibold hover:bg-gray-200">Min</button>
+                            <button type="button" data-points="1000" class="quick-redeem px-3 py-2 bg-gray-100 rounded-lg text-sm font-semibold hover:bg-gray-200">1,000</button>
+                            <button type="button" data-points="5000" class="quick-redeem px-3 py-2 bg-gray-100 rounded-lg text-sm font-semibold hover:bg-gray-200">5,000</button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-600 mt-2">Must be at least <?php echo number_format($minRedeemPoints); ?> pts and in multiples of <?php echo number_format($redeemStep); ?> pts.</p>
+                </div>
+
+                <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                    <p class="text-gray-700 font-semibold">Estimated Value</p>
+                    <p class="text-2xl font-bold text-green-600" id="estimatedValue"><?php echo formatCurrency(max($minRedeemPoints, min($rewardPoints, $minRedeemPoints)) * $pointValue); ?></p>
+                </div>
+
+                <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-lg font-semibold transition-all duration-300 transform hover:scale-[1.02] shadow-md hover:shadow-lg <?php echo $rewardPoints >= $minRedeemPoints ? '' : 'opacity-50 cursor-not-allowed'; ?>" <?php echo $rewardPoints >= $minRedeemPoints ? '' : 'disabled'; ?>>
+                    Redeem to Wallet
+                </button>
+            </form>
         </div>
     </div>
 
@@ -524,6 +532,95 @@ $pointsHistory = $stmt->fetchAll();
                 }, index * 100);
             });
         });
+
+        // Redeem logic
+        (() => {
+            const pointValue = <?php echo $pointValue; ?>;
+            const minPoints = <?php echo $minRedeemPoints; ?>;
+            const stepPoints = <?php echo $redeemStep; ?>;
+            const availablePoints = <?php echo $rewardPoints; ?>;
+            const input = document.getElementById('redeem_points');
+            const estimatedValue = document.getElementById('estimatedValue');
+            const messageBox = document.getElementById('redeemMessage');
+            const form = document.getElementById('redeemForm');
+            const quickButtons = document.querySelectorAll('.quick-redeem');
+
+            function showMessage(text, success) {
+                messageBox.textContent = text;
+                messageBox.className = 'px-4 py-3 rounded-lg mb-4 text-sm ' + (success
+                    ? 'bg-green-50 text-green-700 border border-green-200'
+                    : 'bg-red-50 text-red-700 border border-red-200');
+                messageBox.classList.remove('hidden');
+            }
+
+            function updateEstimate() {
+                const pts = Math.max(0, parseInt(input.value || '0', 10));
+                const formatted = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(pts * pointValue);
+                estimatedValue.textContent = formatted;
+            }
+
+            quickButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = parseInt(btn.dataset.points, 10);
+                    input.value = target;
+                    updateEstimate();
+                });
+            });
+
+            if (input) {
+                input.addEventListener('input', updateEstimate);
+                updateEstimate();
+            }
+
+            if (form) {
+                form.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const points = parseInt(input.value || '0', 10);
+
+                    if (isNaN(points) || points < minPoints) {
+                        showMessage('Enter at least ' + minPoints.toLocaleString() + ' points to redeem.', false);
+                        return;
+                    }
+
+                    if (points % stepPoints !== 0) {
+                        showMessage('Points must be in multiples of ' + stepPoints.toLocaleString() + '.', false);
+                        return;
+                    }
+
+                    if (points > availablePoints) {
+                        showMessage('You only have ' + availablePoints.toLocaleString() + ' points available.', false);
+                        return;
+                    }
+
+                    const submitBtn = form.querySelector('button[type="submit"]');
+                    const original = submitBtn.innerHTML;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Redeeming...';
+                    submitBtn.disabled = true;
+                    messageBox.classList.add('hidden');
+
+                    try {
+                        const response = await fetch('/cardswaphubs/api/user/reward-points/redeem.php', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ points })
+                        });
+                        const data = await response.json();
+
+                        if (data.success) {
+                            showMessage(data.message || 'Redeemed successfully.', true);
+                            setTimeout(() => window.location.reload(), 1200);
+                        } else {
+                            showMessage(data.message || 'Unable to redeem points.', false);
+                        }
+                    } catch (err) {
+                        showMessage('An error occurred. Please try again.', false);
+                    } finally {
+                        submitBtn.innerHTML = original;
+                        submitBtn.disabled = false;
+                    }
+                });
+            }
+        })();
 
         // Mobile-specific optimizations
         document.addEventListener('DOMContentLoaded', function() {

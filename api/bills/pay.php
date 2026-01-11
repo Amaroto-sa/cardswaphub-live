@@ -28,6 +28,7 @@ $network = Security::sanitize($input['network'] ?? '');
 $tvProvider = Security::sanitize($input['tv_provider'] ?? '');
 $electricityProvider = Security::sanitize($input['electricity_provider'] ?? '');
 $smartCard = Security::sanitize($input['smart_card'] ?? '');
+$transactionPin = trim($input['transaction_pin'] ?? '');
 
 // Data bundle details (for data purchases only)
 $bundleItemCode = Security::sanitize($input['bundle_item_code'] ?? '');
@@ -38,6 +39,17 @@ $bundleName = Security::sanitize($input['bundle_name'] ?? '');
 // Validate inputs
 if (empty($category)) {
     jsonResponse(false, 'Bill category is required', null, 400);
+}
+
+// Transaction PIN validation
+$pinLength = defined('TRANSACTION_PIN_LENGTH') ? (int) TRANSACTION_PIN_LENGTH : 4;
+if (!isValidTransactionPin($transactionPin)) {
+    jsonResponse(false, 'Transaction PIN must be exactly ' . $pinLength . ' digits', null, 400);
+}
+
+$pinCheck = verifyTransactionPin($userId, $transactionPin);
+if (!$pinCheck['success']) {
+    jsonResponse(false, $pinCheck['message'], null, 401);
 }
 
 // For data bundles, validate bundle details instead of amount
